@@ -1,0 +1,34 @@
+name: Build
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    env:
+      ZLIB_VERSION: "1.3.2"
+      DROPBEAR_VERSION: "2026.94"
+      GCC_PATH: "${{ github.workspace }}/gcc-linaro"
+    steps:
+      - name: Set up gcc
+        run: |
+          curl -fsSL https://developer.arm.com/-/cdn-downloads/permalink/legacy-linaro-gnu-toolchains/7.3-2018.05/gcc-linaro-7.3.1-2018.05-x86_64_aarch64-linux-gnu.tar.xz | tar -Jx
+          mv gcc-linaro-7.3.1-2018.05-x86_64_aarch64-linux-gnu $GCC_PATH
+      - name: Build zlib
+        run: |
+          curl -fsSL https://zlib.net/zlib-$ZLIB_VERSION.tar.gz | tar -zx
+          cd zlib-$ZLIB_VERSION
+          CC=$GCC_PATH/bin/aarch64-linux-gnu-gcc ./configure
+          make
+          echo "ZLIB_PATH=${{ github.workspace }}/zlib-$ZLIB_VERSION" >> "$GITHUB_ENV"
+      - name: Build dropbear
+        run: |
+          curl -fsSL https://matt.ucc.asn.au/dropbear/dropbear-$DROPBEAR_VERSION.tar.bz2 | tar -jx
+          cd dropbear-$DROPBEAR_VERSION
+          CC=$GCC_PATH/bin/aarch64-linux-gnu-gcc AR=$GCC_PATH/bin/aarch64-linux-gnu-ar RANLIB=$GCC_PATH/bin/aarch64-linux-gnu-ranlib STRIP=$GCC_PATH/bin/aarch64-linux-gnu-strip ./configure --disable-syslog --disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx --disable-loginfunc --disable-pututline --disable-pututxline --enable-static --host=aarch64-linux-gnu --with-zlib=$ZLIB_PATH
+          make PROGRAMS="dropbear dbclient dropbearkey dropbearconvert scp" strip
+          tar -zcf ${{ github.workspace }}/dropbear.tar.gz --owner=root --group=root dropbear dbclient dropbearkey dropbearconvert scp
+      - name: Upload files to release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ github.workspace }}/dropbear.tar.gz
+          tag_name: ${{ env.DROPBEAR_VERSION }}
