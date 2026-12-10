@@ -1,12 +1,15 @@
 name: Build
 on:
   workflow_dispatch:
+    inputs:
+      dropbear_version:
+        required: true
+        type: string
 jobs:
   build:
     runs-on: ubuntu-26.04
     env:
       ZLIB_VERSION: "1.4"
-      DROPBEAR_VERSION: "2026.94"
       GCC_PATH: "${{ github.workspace }}/gcc-linaro"
     steps:
       - name: Set up gcc
@@ -22,8 +25,8 @@ jobs:
           echo "ZLIB_PATH=${{ github.workspace }}/zlib-$ZLIB_VERSION" >> "$GITHUB_ENV"
       - name: Build dropbear
         run: |
-          curl -fsSL https://matt.ucc.asn.au/dropbear/dropbear-$DROPBEAR_VERSION.tar.bz2 | tar -jx
-          cd dropbear-$DROPBEAR_VERSION
+          curl -fsSL https://matt.ucc.asn.au/dropbear/dropbear-${{ inputs.dropbear_version }}.tar.bz2 | tar -jx
+          cd dropbear-${{ inputs.dropbear_version }}
           CC=$GCC_PATH/bin/aarch64-linux-gnu-gcc AR=$GCC_PATH/bin/aarch64-linux-gnu-ar RANLIB=$GCC_PATH/bin/aarch64-linux-gnu-ranlib STRIP=$GCC_PATH/bin/aarch64-linux-gnu-strip ./configure --disable-syslog --disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx --disable-loginfunc --disable-pututline --disable-pututxline --enable-static --host=aarch64-linux-gnu --with-zlib=$ZLIB_PATH
           make PROGRAMS="dropbear dbclient dropbearkey dropbearconvert scp" strip
           tar -zcf ${{ github.workspace }}/dropbear.tar.gz --owner=root --group=root dropbear dbclient dropbearkey dropbearconvert scp
@@ -31,4 +34,4 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: ${{ github.workspace }}/dropbear.tar.gz
-          tag_name: ${{ env.DROPBEAR_VERSION }}
+          tag_name: ${{ inputs.dropbear_version }}
